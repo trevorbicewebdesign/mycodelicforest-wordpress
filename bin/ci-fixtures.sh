@@ -38,7 +38,16 @@ wp option update gravityformsaddon_ss88-gravity-forms-turnstile_settings \
 
 # camp-manager must be active (its admin pages are under test and activation creates the
 # mf_* tables from the current schema, so it is deliberately not baked into the dump).
-wp plugin is-active camp-manager || wp plugin activate camp-manager
+#
+# Activate unconditionally (a no-op when it already is) rather than guarding with
+# `wp plugin is-active`: after a Spectra update its bundled block-templates library syncs on
+# the first WP-CLI run, and that run of `is-active` returned 0 for an inactive plugin, which
+# skipped activation and left every mf_* table missing (PR #90, Spectra 2.20.7).
+wp plugin activate camp-manager
+if ! wp plugin list --status=active --field=name | grep -qx camp-manager; then
+    echo "::error::camp-manager is not active after activation; its mf_* tables will be missing" >&2
+    exit 1
+fi
 
 wp option get siteurl; wp option get home
 wp plugin list --status=active --field=name | tr '\n' ' '; echo
